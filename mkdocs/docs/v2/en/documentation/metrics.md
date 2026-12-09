@@ -135,7 +135,7 @@ Any number of providers can be registered. `MetricsModule` collects all of them,
 and installs one global `MeterFilter.commonTags(...)` on the registry through a `PrometheusMeterRegistryInitializer`.
 On a key conflict the value from `metrics.tags` wins over every provider.
 Tags are resolved once, when the registry is created, so a provider must not return per-request values.
-That initializer is a `@DefaultComponent`, so declaring your own `PrometheusMeterRegistryInitializer` switches it off, see [Personalization](#personalization).
+That initializer is a regular component, not a `@DefaultComponent`, so the common tags stay applied when the application declares its own `PrometheusMeterRegistryInitializer`: the common-tags initializer runs alongside them, see [Personalization](#personalization).
 
 ### Scrape endpoint { #scrape-endpoint }
 
@@ -232,7 +232,7 @@ The `telemetry.metrics` block is nested under the module's own configuration sec
 |--------|--------------------|
 | [HTTP server](http-server.md) (public) | `httpServer.telemetry.metrics` |
 | [HTTP server](http-server.md#system-server) (system) | `httpServer.system.telemetry.metrics` |
-| [HTTP client](http-client.md) | `httpClient.telemetry.metrics` and the client's own `@HttpClient` configuration path |
+| [HTTP client](http-client.md) | the client's own `@HttpClient` configuration path plus `.telemetry.metrics`, e.g. `httpClient.<clientName>.telemetry.metrics` |
 | [JDBC database](database-jdbc.md) | `jdbc.telemetry.metrics` |
 | [Cassandra database](database-cassandra.md) | `cassandra.telemetry.metrics` |
 | [gRPC server](grpc-server.md) | `grpcServer.telemetry.metrics` |
@@ -450,13 +450,6 @@ An initializer is for the rest of the registry settings, for example a `MeterFil
     }
     ```
 
-!!! warning "Your own initializer turns off the common tags"
-
-    `MetricsModule` installs the common tags through a `PrometheusMeterRegistryInitializer` declared as `@DefaultComponent`.
-    As soon as the container has any other `PrometheusMeterRegistryInitializer`, the registry receives only the non-default initializers,
-    so `metrics.tags` and `MetricsTagsProvider` are no longer applied.
-    If you declare an initializer and still need common tags, add them in it with `registry.config().commonTags(...)`.
-
 Standard metrics also have their own settings, for example the `slo` histogram buckets for `Timer` metrics, configured per module under [`telemetry.metrics`](#module-metrics).
 When `slo` is not overridden, `TelemetryConfig.MetricsConfig#DEFAULT_SLO` is used — 14 buckets:
 
@@ -550,7 +543,7 @@ Tags shared by every metric of the application belong in [`metrics.tags`](#appli
 All Kora metrics follow the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/) for names and tags,
 and each module uses exactly one naming scheme — there is no configurable specification version.
 Tag keys come from the `io.opentelemetry.semconv` attribute constants, so for example an `HTTP` server metric carries
-`http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `server.address` and `error.type`.
+`http.request.method`, `http.response.status_code`, `http.route`, `url.scheme` and `error.type`.
 
 The `Prometheus` exposition names are derived from the `Micrometer` name by the `Prometheus` naming convention:
 
@@ -578,11 +571,12 @@ For exception tags, `error.type` uses the binary class name when a local or anon
 
 | Metric | Prometheus | Type | Description | Tags |
 |--------|------------|------|-------------|------|
-| `http.server.request.duration` | `http_server_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | `HTTP` server request processing duration | `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `server.address`, `error.type` |
-| `http.server.active_requests` | `http_server_active_requests` | [Gauge](https://docs.micrometer.io/micrometer/reference/concepts/gauges.html) | Number of active `HTTP` requests | `server.name`, `server.port`, `http.request.method`, `http.route`, `url.scheme`, `server.address` |
+| `http.server.request.duration` | `http_server_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | `HTTP` server request processing duration | `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `error.type` |
+| `http.server.active_requests` | `http_server_active_requests` | [Gauge](https://docs.micrometer.io/micrometer/reference/concepts/gauges.html) | Number of active `HTTP` requests | `server.name`, `server.port`, `http.request.method`, `http.route`, `url.scheme` |
 
 `server.name` distinguishes the public server (`kora-undertow`) from the system one (`kora-undertow-system`); a request that matched no route reports `http.route` as `UNKNOWN_ROUTE`.
 `http.response.status_code` is the response status code, so the request rate and latency can be split by status on `http.server.request.duration`; `http.server.active_requests` has no status tag because it is counted before the response exists.
+The `Host` header value is not a metric tag: the client sets it and its values are unbounded, so every new value would create a new series. The address stays on the span as the `server.address` attribute (see [Tracing](tracing.md)). If you need it in metrics, override `createMetricServerDurationKey` and `createMetricActiveRequestsGaugeKey` in your own [metric factory](#metrics-factory) and return the key with `withExtraTags(...)` (a tag added only in the builder is not part of the meter cache key); bounding the set of values is up to you. A non-standard HTTP method is reported in `http.request.method` as `_OTHER`.
 
 See [HTTP server](http-server.md) module documentation for more details.
 
@@ -592,7 +586,8 @@ See [HTTP server](http-server.md) module documentation for more details.
 |--------|------------|------|-------------|------|
 | `http.client.request.duration` | `http_client_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | `HTTP` client request duration | `http.request.method`, `http.response.status_code`, `server.address`, `server.port`, `url.scheme`, `url.template`, `error.type`, `system.config`, `system.name.simple`, `system.name.canonical` |
 
-`system.config` is the client's configuration path, `system.name.simple` and `system.name.canonical` are the simple and canonical names of the declarative client interface.
+`system.config` is the client's configuration path. `system.name.simple` and `system.name.canonical` are set per client method: `system.name.canonical` is the canonical name of the declarative client interface followed by the method name (`com.example.PetClient.getPet`), and `system.name.simple` is the method name alone (`getPet`).
+Same-named methods of different clients share `system.name.simple`, so tell clients apart by `system.config` or `system.name.canonical`.
 `server.port` uses `80` for HTTP and `443` for HTTPS when the URI omits a port; for other schemes without an explicit port, the tag is omitted.
 
 See [HTTP client](http-client.md) module documentation for more details.

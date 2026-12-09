@@ -5,7 +5,47 @@ hide:
   - navigation
 ---
 
-## 1.2.22
+
+## 1.2.26
+
+Fixed:
+
+- Fixed `KafkaAssignConsumerContainer` losing records after a processing failure and preserving assign consumer progress across offset resets and partition reassignment
+- Fixed lag reporting and duration-based offset initialization in Kafka assign consumer
+
+### 1.2.25
+
+Added:
+
+- Made tracing `Resource` default one
+
+Fixed:
+
+- Fixed `CircuitBreaker` hanging in open state
+- Fixed annotation processor detecting overridden module methods without `@Override`
+- Updated dependencies to patch versions and fixed transitive CVE checks
+- Fixed database JDBC registering Hikari Micrometer tracker for native image
+
+### 1.2.24
+
+Fixed:
+
+- Fixed OpenAPI generator server multipart mapper ignoring plain string parts
+- Fixed database connection acquisition inside telemetry to correctly catch acquire issues
+- Fixed stale gRPC server RPC handlers after service rebind and graph refresh
+- Fixed application graph refresh when direct dependencies change with unchanged `ValueOf<T>`
+- Fixed OpenAPI generator registering `authAllowMultiple` and `implicitHeaders` as CLI options
+- Fixed OpenAPI generator form parameter handling for `uuid`, `uri`, arrays and bytes
+
+### 1.2.23
+
+Fixed:
+
+- Fixed HTTP server ending the exchange after a blocking response when the request body was not read
+- Fixed Redis Lettuce cache iterating the `SCAN` cursor and batching large deletes
+- Fixed multipart form enum parameter generation in OpenAPI generator
+
+### 1.2.22
 
 Added:
 

@@ -135,7 +135,7 @@ agent:
 и через `PrometheusMeterRegistryInitializer` устанавливает на реестр один глобальный `MeterFilter.commonTags(...)`.
 При совпадении ключей значение из `metrics.tags` побеждает любого поставщика.
 Теги вычисляются один раз, при создании реестра, поэтому поставщик не должен возвращать значения, зависящие от запроса.
-Этот инициализатор объявлен как `@DefaultComponent`, поэтому собственный `PrometheusMeterRegistryInitializer` его отключает, смотрите [Персонализация](#personalization).
+Этот инициализатор — обычный компонент, а не `@DefaultComponent`, поэтому общие теги применяются и тогда, когда приложение объявляет собственные `PrometheusMeterRegistryInitializer`: инициализатор общих тегов работает вместе с ними, смотрите [Персонализация](#personalization).
 
 ### Эндпоинт опроса { #scrape-endpoint }
 
@@ -232,7 +232,7 @@ agent:
 |--------|--------------------|
 | [HTTP-сервер](http-server.md) (публичный) | `httpServer.telemetry.metrics` |
 | [HTTP-сервер](http-server.md#system-server) (системный) | `httpServer.system.telemetry.metrics` |
-| [HTTP-клиент](http-client.md) | `httpClient.telemetry.metrics` и собственный путь конфигурации клиента из `@HttpClient` |
+| [HTTP-клиент](http-client.md) | собственный путь конфигурации клиента из `@HttpClient` плюс `.telemetry.metrics`, например `httpClient.<clientName>.telemetry.metrics` |
 | [База данных JDBC](database-jdbc.md) | `jdbc.telemetry.metrics` |
 | [База данных Cassandra](database-cassandra.md) | `cassandra.telemetry.metrics` |
 | [gRPC-сервер](grpc-server.md) | `grpcServer.telemetry.metrics` |
@@ -450,13 +450,6 @@ Kora использует такой же подход для своих вну�
     }
     ```
 
-!!! warning "Собственный инициализатор отключает общие теги"
-
-    `MetricsModule` устанавливает общие теги через `PrometheusMeterRegistryInitializer`, объявленный как `@DefaultComponent`.
-    Как только в контейнере появляется любой другой `PrometheusMeterRegistryInitializer`, реестр получает только инициализаторы не по умолчанию,
-    и `metrics.tags` и `MetricsTagsProvider` больше не применяются.
-    Если вы объявляете инициализатор и вам по-прежнему нужны общие теги, добавьте их в нем через `registry.config().commonTags(...)`.
-
 У стандартных метрик также есть собственные настройки, например корзины гистограммы `slo` для метрик `Timer`, которые задаются для каждого модуля в блоке [`telemetry.metrics`](#module-metrics).
 Когда `slo` не переопределено, используется `TelemetryConfig.MetricsConfig#DEFAULT_SLO` — 14 корзин:
 
@@ -550,7 +543,7 @@ Kora использует такой же подход для своих вну�
 Все метрики Kora следуют [семантическим соглашениям OpenTelemetry](https://opentelemetry.io/docs/specs/semconv/) для имен и тегов,
 и каждый модуль использует ровно одну схему именования — настраиваемой версии спецификации больше нет.
 Ключи тегов берутся из констант атрибутов `io.opentelemetry.semconv`, поэтому, например, метрика `HTTP`-сервера несет
-`http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `server.address` и `error.type`.
+`http.request.method`, `http.response.status_code`, `http.route`, `url.scheme` и `error.type`.
 
 Имена в экспозиции `Prometheus` выводятся из имени `Micrometer` по соглашению об именовании `Prometheus`:
 
@@ -578,11 +571,12 @@ Kora использует такой же подход для своих вну�
 
 | Метрика | Prometheus | Тип | Описание | Теги |
 |--------|------------|------|-------------|------|
-| `http.server.request.duration` | `http_server_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | Длительность обработки запроса `HTTP`-сервером | `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `server.address`, `error.type` |
-| `http.server.active_requests` | `http_server_active_requests` | [Gauge](https://docs.micrometer.io/micrometer/reference/concepts/gauges.html) | Количество активных `HTTP`-запросов | `server.name`, `server.port`, `http.request.method`, `http.route`, `url.scheme`, `server.address` |
+| `http.server.request.duration` | `http_server_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | Длительность обработки запроса `HTTP`-сервером | `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `error.type` |
+| `http.server.active_requests` | `http_server_active_requests` | [Gauge](https://docs.micrometer.io/micrometer/reference/concepts/gauges.html) | Количество активных `HTTP`-запросов | `server.name`, `server.port`, `http.request.method`, `http.route`, `url.scheme` |
 
 Тег `server.name` отличает публичный сервер (`kora-undertow`) от системного (`kora-undertow-system`); для запроса, не совпавшего ни с одним маршрутом, `http.route` равен `UNKNOWN_ROUTE`.
 `http.response.status_code` — код статуса ответа, поэтому частоту и задержку запросов можно разбить по статусу на `http.server.request.duration`; у `http.server.active_requests` тега статуса нет, потому что счетчик увеличивается до появления ответа.
+Значения заголовка `Host` в тегах метрик нет: его задает клиент, и число значений не ограничено, поэтому каждое новое значение создавало бы новую серию. Адрес остается атрибутом `server.address` у span (см. [Трассировка](tracing.md)). Если он нужен в метриках, переопределите в собственной [фабрике метрик](#metrics-factory) `createMetricServerDurationKey` и `createMetricActiveRequestsGaugeKey` и верните ключ через `withExtraTags(...)` (тег, добавленный только в билдере, не входит в ключ кэша метрик); ограничить набор значений нужно самостоятельно. Нестандартный HTTP-метод попадает в `http.request.method` как `_OTHER`.
 
 Подробнее смотрите в документации модуля [HTTP-сервер](http-server.md).
 
@@ -592,7 +586,8 @@ Kora использует такой же подход для своих вну�
 |--------|------------|------|-------------|------|
 | `http.client.request.duration` | `http_client_request_duration_seconds` / `_count` / `_sum` / `_bucket` / `_max` | [Timer](https://docs.micrometer.io/micrometer/reference/concepts/timers.html) | Длительность запроса `HTTP`-клиента | `http.request.method`, `http.response.status_code`, `server.address`, `server.port`, `url.scheme`, `url.template`, `error.type`, `system.config`, `system.name.simple`, `system.name.canonical` |
 
-`system.config` — путь конфигурации клиента, `system.name.simple` и `system.name.canonical` — простое и каноническое имена интерфейса декларативного клиента.
+`system.config` — путь конфигурации клиента. Теги `system.name.simple` и `system.name.canonical` задаются для каждого метода клиента: `system.name.canonical` — каноническое имя интерфейса декларативного клиента и имя метода (`com.example.PetClient.getPet`), `system.name.simple` — только имя метода (`getPet`).
+Одноименные методы разных клиентов получают одинаковый `system.name.simple`, поэтому различайте клиенты по `system.config` или `system.name.canonical`.
 Если порт отсутствует в URI, `server.port` принимает значение `80` для HTTP и `443` для HTTPS; для других схем без явно заданного порта тег не добавляется.
 
 Подробнее смотрите в документации модуля [HTTP-клиент](http-client.md).

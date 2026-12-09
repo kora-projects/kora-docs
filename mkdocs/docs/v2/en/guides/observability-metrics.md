@@ -245,12 +245,12 @@ Every telemetry block is nested under the configuration section of the module th
 
     ```javascript
     httpServer.telemetry.metrics.enabled = true //(1)!
-    httpClient.telemetry.metrics.enabled = true //(2)!
+    httpClient.usersApi.telemetry.metrics.enabled = true //(2)!
     jdbc.telemetry.metrics.enabled = true //(3)!
     ```
 
     1.  Metrics of the public HTTP server: request duration and active requests.
-    2.  Metrics shared by declarative HTTP clients.
+    2.  Metrics of the declarative client `usersApi`. Telemetry is configured per client under its own configuration path, see [HTTP Client](../documentation/http-client.md#client-configuration).
     3.  Metrics of the JDBC data source and its connection pool.
 
 === ":simple-yaml: `YAML`"
@@ -261,9 +261,10 @@ Every telemetry block is nested under the configuration section of the module th
         metrics:
           enabled: true #(1)!
     httpClient:
-      telemetry:
-        metrics:
-          enabled: true #(2)!
+      usersApi:
+        telemetry:
+          metrics:
+            enabled: true #(2)!
     jdbc:
       telemetry:
         metrics:
@@ -271,7 +272,7 @@ Every telemetry block is nested under the configuration section of the module th
     ```
 
     1.  Metrics of the public HTTP server: request duration and active requests.
-    2.  Metrics shared by declarative HTTP clients.
+    2.  Metrics of the declarative client `usersApi`. Telemetry is configured per client under its own configuration path, see [HTTP Client](../documentation/http-client.md#client-configuration).
     3.  Metrics of the JDBC data source and its connection pool.
 
 Custom metrics registered by your own code through `MeterRegistry` are not affected by this flag. `user.creation.total` appears as soon as `MetricsModule` is connected and the code runs, because the
@@ -472,7 +473,7 @@ Tags solve this. A tag is a short stable label attached to a metric. For example
 
 The tag must be stable and have a limited number of possible values. Good tag values usually look like `route`, `provider`, `status`, `result`, or `operation`. Bad tag values are full emails, user ids, request ids, raw paths, and other values that can grow almost without limit.
 
-Kora framework metrics follow the same rule. The HTTP server timer `http.server.request.duration` is tagged with `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, `server.address`, and `error.type` — every one of them from a small, predictable set. A route template like `/users/{id}` is safe; a raw path like `/users/128734` would create a new series for each user, which is exactly why Kora reports the template and falls back to `UNKNOWN_ROUTE` when no route matched. The domain after `@` follows the same idea: it does not identify the concrete user and is useful for grouping.
+Kora framework metrics follow the same rule. The HTTP server timer `http.server.request.duration` is tagged with `server.name`, `server.port`, `http.request.method`, `http.response.status_code`, `http.route`, `url.scheme`, and `error.type` — every one of them from a small, predictable set. A route template like `/users/{id}` is safe; a raw path like `/users/128734` would create a new series for each user, which is exactly why Kora reports the template and falls back to `UNKNOWN_ROUTE` when no route matched. The domain after `@` follows the same idea: it does not identify the concrete user and is useful for grouping.
 
 #### Dynamic Tag { #dynamic-tag }
 
