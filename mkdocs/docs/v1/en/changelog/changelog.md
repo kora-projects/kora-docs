@@ -6,7 +6,24 @@ hide:
 ---
 
 
-## 1.2.26
+## 1.2.27
+
+Added:
+
+- Added metrics for lag age and next offset exposure for assign consumers in Kafka
+- Updated dependencies to patch versions
+
+Fixed:
+
+- Fixed potential `NPE` in `AwsS3ClientTelemetryInterceptor.afterExecution`
+- Fixed preserving generic types in repository parameter mapping
+- Fixed remote datacenter failover config key in Cassandra
+- Fixed OpenAPI sealed model validators generation upfront for Java and Kotlin
+- Fixed handling of `null` OAuth principals before checking scopes
+- Fixed honoring initial delay in KSP-generated jobs in scheduling
+- Fixed `AwsS3ClientTelemetryInterceptor` staying registered when extra `ExecutionInterceptors` are applied
+
+### 1.2.26
 
 Fixed:
 
