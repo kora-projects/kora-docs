@@ -678,7 +678,7 @@ agent:
 
     ```groovy
     dependencies {
-        testAnnotationProcessor "ru.tinkoff.kora:annotation-processors:1.2.26"
+        testAnnotationProcessor "ru.tinkoff.kora:annotation-processors:1.2.27"
     }
     ```
 
@@ -688,7 +688,7 @@ agent:
 
     ```groovy
     dependencies {
-        kspTest("ru.tinkoff.kora:symbol-processors:1.2.26")
+        kspTest("ru.tinkoff.kora:symbol-processors:1.2.27")
     }
     ```
 
