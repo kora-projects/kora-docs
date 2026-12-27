@@ -528,10 +528,17 @@ INFO  [main] io.koraframework.example.Example.register - >
     data={"user":{"name":"Bob","credentials":{"password":"s3cr***","cardNumber":"***3456","login":"bob"}}}
 ```
 
-Only the fields that carry `@Mask` are masked — `@Mask` on the type does not mask everything, it declares that rules must be generated for this type and provides the default strategy for its masked fields.
+Rules are built only from the fields that carry `@Mask` — `@Mask` on the type does not mask everything, it declares that rules must be generated for this type and provides the default strategy for its masked fields.
 The strategy for a field is chosen in this order: the strategy named on the field itself, then the one named on the enclosing type, then `MaskingFull`.
 Field names follow the `JSON` representation, so `@JsonField` renames and naming strategies are honoured and `@JsonSkip` fields are ignored.
 Nested types annotated with `@Json` or `@Mask` are traversed recursively, including through collections, arrays and maps, so `@Mask` on a leaf field applies wherever that field is reached from the logged object.
+
+!!! warning "A field of the logged type itself is masked by name at any depth"
+
+    The rule for a field of the logged type itself is the `JSON` field name, so it matches every field with that name: in `Order(@Mask String id, Item item)`, `item.id` is hidden too.
+    Rules for nested fields apply only to their path.
+    To keep `item.id` visible, give one of the two fields another name with `@JsonField` — note that the name changes in all `JSON` of that type, not only in the log.
+    Custom [masking rules](#masking-rules) do not help here: a key without a dot always means a field name, not a field of the root.
 
 `@Mask` and `@Json` on the logged element are independent:
 

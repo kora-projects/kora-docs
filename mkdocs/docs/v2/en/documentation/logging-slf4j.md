@@ -232,6 +232,9 @@ For JSON in this optional XML, add `logging-logback-json` and replace the encode
 It hands the record to a worker thread for asynchronous writing, and before doing so it captures everything that lives in the current scope and would otherwise be lost on the way: the Kora [`MDC`](#mdc) values and the current `OpenTelemetry` span.
 Both are stored in a `KoraLoggingEvent`, which is the event type the Kora encoder and converters understand.
 
+Key-value pair values are not copied, though: a plain mutable object passed as `addKeyValue("k", list)` is turned into text
+on the worker thread, so a change made after the logging call can end up in the log. Pass a copy.
+
 !!! warning "KoraAsyncAppender is what makes Kora context visible"
 
     Kora `MDC` values, `traceId` and `spanId` are read from `KoraLoggingEvent`.

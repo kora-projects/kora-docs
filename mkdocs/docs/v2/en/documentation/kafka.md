@@ -1860,8 +1860,13 @@ If a send error happens in a method that returns `void`/`Unit` or `RecordMetadat
 It extends `org.apache.kafka.common.KafkaException`, and the original error from `KafkaProducer` is available in `getCause()`.
 A `RuntimeException` reported by the driver is rethrown as is, without being wrapped.
 
-Methods that return `Future<RecordMetadata>`, `CompletionStage<RecordMetadata>`, or `CompletableFuture<RecordMetadata>` do not throw:
-the send error completes the returned future exceptionally instead.
+If a method returns `Future<RecordMetadata>`, `CompletionStage<RecordMetadata>`, `CompletableFuture<RecordMetadata>`,
+or `Deferred<RecordMetadata>`, an error that the broker reports to the driver callback completes the returned future exceptionally.
+Serialization errors and exceptions thrown by `Producer#send` itself (a closed producer, an interrupted thread, a failing partitioner)
+are thrown by the method.
+
+Do not swallow such exceptions inside `inTx`: the transaction is aborted by an exception that leaves the callback,
+and if you catch it without rethrowing, the transaction can be committed without that record.
 
 ===! ":fontawesome-brands-java: `Java`"
 

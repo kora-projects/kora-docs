@@ -1869,8 +1869,12 @@ Kora предоставляет компоненты `Serializer` для баз�
 Он наследует `org.apache.kafka.common.KafkaException`, а исходная ошибка от `KafkaProducer` доступна через `getCause()`.
 `RuntimeException`, пришедший от драйвера, пробрасывается как есть, без оборачивания.
 
-Методы, возвращающие `Future<RecordMetadata>`, `CompletionStage<RecordMetadata>` или `CompletableFuture<RecordMetadata>`,
-не выбрасывают исключение — ошибка отправки завершает возвращенный future исключительно.
+Если метод возвращает `Future<RecordMetadata>`, `CompletionStage<RecordMetadata>`, `CompletableFuture<RecordMetadata>`
+или `Deferred<RecordMetadata>`, ошибка от брокера, переданная в callback драйвера, завершает возвращенный future исключительно.
+Ошибки сериализации и исключения самого `Producer#send` (продюсер уже закрыт, поток прерван, упал партиционер) метод выбрасывает сразу.
+
+Не глушите такие исключения внутри `inTx`: транзакцию отменяет исключение, вышедшее из колбэка,
+а если перехватить его и не пробросить дальше, транзакция может зафиксироваться без этой записи.
 
 ===! ":fontawesome-brands-java: `Java`"
 
